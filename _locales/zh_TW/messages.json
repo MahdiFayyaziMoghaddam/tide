@@ -1,0 +1,598 @@
+{
+  "serverLang": {
+    "message": "zh-Hant",
+    "description": "服务器对应语言的key"
+  },
+  "appName": {
+    "message": "潮汐 - 極簡番茄鍾與白噪音",
+    "description": "潮汐插件名字"
+  },
+  "appDesc": {
+    "message": "潮汐，屢獲殊榮的白噪音專注計時器，幫你保持專注，提升工作效率。",
+    "description": "潮汐插件名字"
+  },
+  "browserIconTitle": {
+    "message": "潮汐",
+    "description": "工具栏图标tooltips"
+  },
+  "badgeTestRest": {
+    "message": "休息",
+    "description": "休息开始后，浏览器工具栏 - 潮汐插件的Badge，不能超过四个字符"
+  },
+  "timerBreakStageTips": {
+    "message": "休息模式",
+    "description": "长休息开始后，倒计时下方出现的长休息标识"
+  },
+  "timerStartFocusBtn": {
+    "message": "開始專注",
+    "description": "番茄钟开始专注按钮"
+  },
+  "timerStartBreakBtn": {
+    "message": "開始休息",
+    "description": "番茄钟开始休息按钮"
+  },
+  "timerSkipBtn": {
+    "message": "跳過",
+    "description": "番茄钟跳过休息的按钮"
+  },
+  "timerPauseBtn": {
+    "message": "暫停",
+    "description": "番茄钟暂停按钮"
+  },
+  "timerContinueBtn": {
+    "message": "繼續",
+    "description": "番茄钟继续按钮"
+  },
+  "timerStopBtn": {
+    "message": "放棄",
+    "description": "番茄钟停止按钮"
+  },
+  "today": {
+    "message": "今天",
+    "description": "番茄钟底部今日专注次数的'今日'"
+  },
+  "hour": {
+    "message": "小時",
+    "description": "单数'小时'"
+  },
+  "hours": {
+    "message": "HOURS",
+    "description": "复数'小时'"
+  },
+  "min": {
+    "message": "分鐘",
+    "description": "单数'分钟'"
+  },
+  "mins": {
+    "message": "分鐘",
+    "description": "复数'分钟'"
+  },
+  "simplifiedHr": {
+    "message": "小時",
+    "description": "简写的单数'小时'"
+  },
+  "simplifiedHrs": {
+    "message": "小時",
+    "description": "简写的复数'小时'"
+  },
+  "simplifiedMin": {
+    "message": "分鐘",
+    "description": "简写的单数'分钟'"
+  },
+  "simplifiedMins": {
+    "message": "分鐘",
+    "description": "简写的复数'分钟'"
+  },
+  "simplifiedSec": {
+    "message": "秒",
+    "description": "简写的'秒钟'"
+  },
+  "simplifiedSecs": {
+    "message": "秒",
+    "description": "简写的复数'秒钟'"
+  },
+  "durationInputPlaceholder": {
+    "message": "自定義時間",
+    "description": "专注时长设置 自定义时间输入的Placeholder"
+  },
+  "durationInputConfirmBtn": {
+    "message": "確定",
+    "description": "专注时长设置 自定义时间输入的确认按钮"
+  },
+  "optionsPageTitleInfos": {
+    "message": "潮汐 - 統計",
+    "description": "Options页标题 - 统计"
+  },
+  "optionsPageTitleSettings": {
+    "message": "潮汐 - 設置",
+    "description": "Options页标题 - 设置"
+  },
+  "navStatistics": {
+    "message": "統計",
+    "description": "导航 - 统计"
+  },
+  "navSettings": {
+    "message": "設置",
+    "description": "导航 - 设置"
+  },
+  "privacyPolicyLink": {
+    "message": "http:\/\/tide.moreless.io\/pages\/chrome\/privacy-policy\/zh-hant.html",
+    "description": "隐私协议地址，不用翻译"
+  },
+  "privacyPolicy": {
+    "message": "隱私協議",
+    "description": "隐私协议"
+  },
+  "terms": {
+    "message": "服務條款",
+    "description": "服务条款"
+  },
+  "feedback": {
+    "message": "意見反饋",
+    "description": "意见反馈"
+  },
+  "subject": {
+    "message": "潮汐 for Chrome - 意見反饋",
+    "description": "意见反馈邮件标题"
+  },
+  "logoutDialogTitle": {
+    "message": "確定登出潮汐？",
+    "description": "注销弹框 - 标题"
+  },
+  "logoutDialogContent": {
+    "message": "登出后將無法同步專注記錄等數據",
+    "description": "注销弹框 - 内容"
+  },
+  "logoutDialogConfirmBtn": {
+    "message": "登出",
+    "description": "注销弹框 - 确定按钮"
+  },
+  "logoutDialogCancelBtn": {
+    "message": "取消",
+    "description": "注销弹框 - 取消按钮"
+  },
+  "loginBtn": {
+    "message": "登入",
+    "description": "登录按钮"
+  },
+  "logoutBtn": {
+    "message": "登出",
+    "description": "登出按钮"
+  },
+  "greeting": {
+    "message": "登入潮汐",
+    "description": "未登录时的问候语"
+  },
+  "greetingDesc": {
+    "message": "從今天起，和潮汐一起平靜身心",
+    "description": "未登录时的问候语下方小字"
+  },
+  "loginedDesc": {
+    "message": "與潮汐相遇的第 $days$ 天",
+    "description": "登录后的用户昵称下方小字",
+    "placeholders": {
+      "days": {
+        "content": "$1",
+        "example": "365"
+      }
+    }
+  },
+  "todayFocusTimes": {
+    "message": "今日專注",
+    "description": "专注统计 - 今日次数"
+  },
+  "todayFocusDurations": {
+    "message": "今日專注時長",
+    "description": "专注统计 - 今日总次数"
+  },
+  "weeklyFocusTimes": {
+    "message": "本週專注",
+    "description": "专注统计 - 本周次数"
+  },
+  "weeklyFocusDurations": {
+    "message": "本週專注時長",
+    "description": "专注统计 - 本周时长"
+  },
+  "totalFocusTimes": {
+    "message": "總專注",
+    "description": "专注统计 - 总次数"
+  },
+  "totalFocusDurations": {
+    "message": "總專注時長",
+    "description": "专注统计 - 总时长"
+  },
+  "pageHistoriesTitle": {
+    "message": "網頁瀏覽時間",
+    "description": "网站浏览记录 - 标题"
+  },
+  "pageHistoriesDesc": {
+    "message": "幫助你瞭解自己在不同網站上花費的時間",
+    "description": "网站浏览记录 - 描述"
+  },
+  "pageHistoriesEmpty": {
+    "message": "暫無瀏覽記錄",
+    "description": "网站浏览记录 - 空记录"
+  },
+  "pageHistoriesToday": {
+    "message": "今天",
+    "description": "浏览日期 - 今天"
+  },
+  "pageHistoriesYesterday": {
+    "message": "昨天",
+    "description": "浏览日期 - 昨天"
+  },
+  "pageHistoriesDuration": {
+    "message": "$duration$",
+    "description": "每天的总时长",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "12 小时 30 分钟"
+      }
+    }
+  },
+  "pageHistoriesLoading": {
+    "message": "正在加載中",
+    "description": "从服务器获取 网站浏览记录 时，底部的loading文案"
+  },
+  "pageHistoriesMore": {
+    "message": "查看更多",
+    "description": "网站浏览记录界面底部 用于查看往期浏览记录的按钮"
+  },
+  "pageHistoriesNoMore": {
+    "message": "已全部加載",
+    "description": "网站浏览记录界面底部 没有更多浏览记录时，会用此文案 替换掉 往期浏览记录的按钮"
+  },
+  "settingsWorkModeTitle": {
+    "message": "高效模式",
+    "description": "高效模式 - 标题"
+  },
+  "settingsWorkModeDesc": {
+    "message": "基於番茄工作法，幫助提升工作學習效率",
+    "description": "高效模式 - 描述"
+  },
+  "sectionWorkModeTitle": {
+    "message": "高效模式",
+    "description": "模块设置 - 高效模式 - 标题"
+  },
+  "sectionAtomaticTitle": {
+    "message": "自動選項",
+    "description": "模块设置 - 自动化 - 标题"
+  },
+  "sectionWorkModeSwitch_focusDuration": {
+    "message": "專注時長",
+    "description": "模块设置 - 专注时长"
+  },
+  "sectionWorkModeSwitch_breakDuration": {
+    "message": "短休息時長",
+    "description": "模块设置 - 短休息时长"
+  },
+  "sectionWorkModeSwitch_longBreakDuration": {
+    "message": "長休息時長",
+    "description": "模块设置 - 长休息专注时长"
+  },
+  "sectionWorkModeSwitch_longBreakFrequency": {
+    "message": "長休息間隔專注數",
+    "description": "模块设置 - 多久一次长休息"
+  },
+  "sectionAtomatic_autoFocus": {
+    "message": "自動開始下次專注",
+    "description": "模块设置 - 自动休息"
+  },
+  "sectionAtomatic_autoBreak": {
+    "message": "自動休息",
+    "description": "模块设置 - 自动休息"
+  },
+  "sectionAtomatic_autoFocusCycle": {
+    "message": "自動專注週期",
+    "description": "模块设置 - 自动专注周期"
+  },
+  "settingsImmersiveModeTitle": {
+    "message": "沉浸模式",
+    "description": "沉浸模式 - 标题"
+  },
+  "settingsImmersiveModeDesc": {
+    "message": "開啟沉浸模式後，專注過程中不允許暫停，同時只能瀏覽白名單內網頁",
+    "description": "沉浸模式 - 描述"
+  },
+  "sectionWhiteListTitle": {
+    "message": "白名單",
+    "description": "模块设置 - 白名单 - 标题"
+  },
+  "sectionWhiteListDesc": {
+    "message": "專注過程中僅允許瀏覽白名單網站",
+    "description": "模块设置 - 白名单 - 描述"
+  },
+  "sectionWhiteListAddBtn": {
+    "message": "添加",
+    "description": "模块设置 - 白名单 - 新增按钮"
+  },
+  "editWhiteListItem": {
+    "message": "編輯",
+    "description": "模块设置 - 白名单 - 条目 - 菜单 - 编辑"
+  },
+  "delWhiteListItem": {
+    "message": "刪除",
+    "description": "模块设置 - 白名单 - 条目 - 菜单 - 删除"
+  },
+  "addWhiteListItemDialogTitle": {
+    "message": "新增白名單網站",
+    "description": "弹框 - 标题 - 新增白名单条目"
+  },
+  "editWhiteListItemDialogTitle": {
+    "message": "編輯白名單網站",
+    "description": "弹框 - 标题 - 编辑白名单条目"
+  },
+  "delWhiteListItemDialogTitle": {
+    "message": "確定將該網站從白名單移除？",
+    "description": "弹框 - 标题 - 删除白名单条目"
+  },
+  "whiteListItemDialogCancelBtn": {
+    "message": "取消",
+    "description": "弹框 - 标题 - 取消按钮"
+  },
+  "addWhiteListItemDialogConfirmBtn": {
+    "message": "添加",
+    "description": "弹框 - 标题 - 确定新增白名单条目"
+  },
+  "editWhiteListItemDialogConfirmBtn": {
+    "message": "保存",
+    "description": "弹框 - 标题 - 确定编辑白名单条目"
+  },
+  "delWhiteListItemDialogConfirmBtn": {
+    "message": "確定",
+    "description": "弹框 - 标题 - 确定删除白名单条目"
+  },
+  "whiteListItemInputPlaceholder": {
+    "message": "請輸入網址",
+    "description": "弹框 - 新增白名单条目 - 输入框Placeholder"
+  },
+  "invalidDomain": {
+    "message": "請輸入正確的網址",
+    "description": "弹框 - 新增白名单条目 - 域名错误"
+  },
+  "customDuration": {
+    "message": "自定義時長",
+    "description": "当使用自定义时长时，模块页 - 下拉框"
+  },
+  "defaultDuration": {
+    "message": "默認時長",
+    "description": "当使用自定义时长时，模块页 - 下拉框"
+  },
+  "unitMin": {
+    "message": "分鐘",
+    "description": "模块页 - 下拉框 - 分钟数单位"
+  },
+  "unitFocus": {
+    "message": "次",
+    "description": "模块页 - 下拉框 - 单位专注"
+  },
+  "unitTimes": {
+    "message": "次",
+    "description": "模块页 - 下拉框 - 单位次数"
+  },
+  "never": {
+    "message": "從不",
+    "description": "模块页 - 下拉框 - 从不"
+  },
+  "unlimited": {
+    "message": "無限",
+    "description": "模块页 - 下拉框 - 无限"
+  },
+  "tipsWorkModeTitle": {
+    "message": "什麼是高效模式？",
+    "description": "高效模式解读弹框 - 标题"
+  },
+  "tipsWorkModeContent": {
+    "message": "高效模式基於番茄工作法原理：每次專注結束搭配一次休息，多次專注結束搭配一次長休息。勞逸結合，有助於提高工作效率。",
+    "description": "高效模式解读弹框 - 内容"
+  },
+  "tipsWorkModeButton": {
+    "message": "確定",
+    "description": "高效模式解读弹框 - 按钮"
+  },
+  "tipsImmersiveModeTitle": {
+    "message": "什麼是沉浸模式？",
+    "description": "沉浸模式解读弹框 - 标题"
+  },
+  "tipsImmersiveModeContent": {
+    "message": "開啟沉浸模式後，專注過程中不允許暫停，同時只能瀏覽白名單內網頁，打開其他網站將導致專注失敗。",
+    "description": "沉浸模式解读弹框 - 内容"
+  },
+  "tipsImmersiveModeButton": {
+    "message": "確定",
+    "description": "沉浸模式解读弹框 - 确定按钮"
+  },
+  "blockCloseBtn": {
+    "message": "繼續專注",
+    "description": "拦截界面 - 关闭tab按钮"
+  },
+  "blockGiveupBtn": {
+    "message": "繼續瀏覽并停止專注",
+    "description": "拦截界面 - 放弃按钮"
+  },
+  "blockConfirmGiveupText": {
+    "message": "當前正在專注，確認停止專注并繼續瀏覽網頁嗎？",
+    "description": "拦截界面 - 确认放弃弹框 - 内容"
+  },
+  "blockConfirmGiveupCancelBtn": {
+    "message": "取消",
+    "description": "拦截界面 - 确认放弃弹框 - 取消按钮"
+  },
+  "blockConfirmGiveupConfirmBtn": {
+    "message": "放棄專注",
+    "description": "拦截界面 - 确认放弃弹框 - 确认按钮"
+  },
+  "notifications_focus_finish_title_0": {
+    "message": "完成一次 $duration$ 分鐘的專注👏",
+    "description": "专注完成通知 - 标题（一般）",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "25 分钟"
+      }
+    }
+  },
+  "notifications_focus_finish_title_1": {
+    "message": "連續完成 $times$ 次專注👏",
+    "description": "专注完成通知 - 标题（长休息）",
+    "placeholders": {
+      "times": {
+        "content": "$1",
+        "example": "4"
+      }
+    }
+  },
+  "notifications_focus_finish_title_3": {
+    "message": "完成一個專注週期👏",
+    "description": "专注完成通知 - 标题（专注周期）"
+  },
+  "notifications_focus_finish_title_4": {
+    "message": "連續完成 $times$ 次專注💐",
+    "description": "专注完成通知 - 标题（专注周期 & 长休息）",
+    "placeholders": {
+      "times": {
+        "content": "$1",
+        "example": "4"
+      }
+    }
+  },
+  "notifications_focus_finish_message_0": {
+    "message": "完成今天的第 $times$ 次專注👍🏼",
+    "description": "专注完成通知 - 内容（一般）",
+    "placeholders": {
+      "times": {
+        "content": "$1",
+        "example": "4"
+      }
+    }
+  },
+  "notifications_focus_finish_message_1": {
+    "message": "休息一下再繼續",
+    "description": "专注完成通知 - 内容（高效模式）"
+  },
+  "notifications_focus_finish_message_2": {
+    "message": "休息一下，站起來走動走動 🚶🏽",
+    "description": "专注完成通知 - 内容（长休息）"
+  },
+  "notifications_focus_finish_message_3": {
+    "message": "自動開始休息 💆🏽‍♂️",
+    "description": "专注完成通知 - 内容（自动休息）"
+  },
+  "notifications_focus_finish_message_4": {
+    "message": "自動開始休息，站起來活動一下吧 🚶🏽‍♀️",
+    "description": "专注完成通知 - 内容（自动休息 & 长休息）"
+  },
+  "notifications_break_finish_title_0": {
+    "message": "休息時間結束 🖥",
+    "description": "休息完成通知 - 标题"
+  },
+  "notifications_break_finish_message_0": {
+    "message": "繼續開始專注吧 🖥",
+    "description": "休息完成通知 - 内容（一般）"
+  },
+  "notifications_break_finish_message_1": {
+    "message": "自動開始下一次專注",
+    "description": "休息完成通知 - 内容（自动专注）"
+  },
+  "notifications_break_finish_message_2": {
+    "message": "完成一個專注週期",
+    "description": "休息完成通知 - 内容（专注周期）"
+  },
+  "notifications_buttons_0": {
+    "message": "開始休息",
+    "description": "通知按钮 - 开始休息"
+  },
+  "notifications_buttons_1": {
+    "message": "開始專注",
+    "description": "通知按钮 - 开始专注"
+  },
+  "notifications_buttons_2": {
+    "message": "跳過休息并開始專注",
+    "description": "通知按钮 - 跳过并开始专注"
+  },
+  "notifications_buttons_3": {
+    "message": "跳過休息并開始專注",
+    "description": "通知按钮 - 专注结束 - 跳过休息并开始下一个专注周期"
+  },
+  "notifications_buttons_4": {
+    "message": "開始下一次專注",
+    "description": "通知按钮 - 休息结束 - 开始下一个专注周期"
+  },
+  "breakQuotes_0": {
+    "message": "來一次深呼吸 🌿",
+    "description": "休息文案 - 金句_0"
+  },
+  "breakQuotes_1": {
+    "message": "休息一下吧",
+    "description": "休息文案 - 金句_1"
+  },
+  "breakQuotes_2": {
+    "message": "站起來活動活動 🤸🏻‍♂️",
+    "description": "休息文案 - 金句_2"
+  },
+  "breakQuotes_3": {
+    "message": "閉上眼睛休息一下 🙈",
+    "description": "休息文案 - 金句_3"
+  },
+  "breakQuotes_4": {
+    "message": "閉上眼睛休息一下 🙈",
+    "description": "休息文案 - 金句_4"
+  },
+  "breakQuotes_5": {
+    "message": "放鬆放鬆脖子",
+    "description": "休息文案 - 金句_5"
+  },
+  "blockQuotes_0": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_0"
+  },
+  "blockQuotes_1": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_1"
+  },
+  "blockQuotes_2": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_2"
+  },
+  "blockQuotes_3": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_3"
+  },
+  "blockQuotes_4": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_4"
+  },
+  "blockQuotes_5": {
+    "message": "目不能二視，耳不能二聽，手不能二事",
+    "description": "拦截界面 - 金句_5"
+  },
+  "blockEmoji_0": {
+    "message": "🙈",
+    "description": "拦截界面 - 表情_0"
+  },
+  "blockEmoji_1": {
+    "message": "🙈",
+    "description": "拦截界面 - 表情_1"
+  },
+  "blockEmoji_2": {
+    "message": "🙉",
+    "description": "拦截界面 - 表情_2"
+  },
+  "blockEmoji_3": {
+    "message": "🙈",
+    "description": "拦截界面 - 表情_3"
+  },
+  "blockEmoji_4": {
+    "message": "🌅",
+    "description": "拦截界面 - 表情_4"
+  },
+  "blockEmoji_5": {
+    "message": "🌄",
+    "description": "拦截界面 - 表情_5"
+  },
+  "logoPath": {
+    "message": "\/options-logo-en.png",
+    "description": "LOGO 路径，不用翻译"
+  }
+}
