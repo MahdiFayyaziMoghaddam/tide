@@ -1,2 +1,246 @@
-(function(e){function t(t){for(var o,c,d=t[0],a=t[1],l=t[2],s=0,m=[];s<d.length;s++)c=d[s],i[c]&&m.push(i[c][0]),i[c]=0;for(o in a)Object.prototype.hasOwnProperty.call(a,o)&&(e[o]=a[o]);u&&u(t);while(m.length)m.shift()();return r.push.apply(r,l||[]),n()}function n(){for(var e,t=0;t<r.length;t++){for(var n=r[t],o=!0,d=1;d<n.length;d++){var a=n[d];0!==i[a]&&(o=!1)}o&&(r.splice(t--,1),e=c(c.s=n[0]))}return e}var o={},i={content:0},r=[];function c(t){if(o[t])return o[t].exports;var n=o[t]={i:t,l:!1,exports:{}};return e[t].call(n.exports,n,n.exports,c),n.l=!0,n.exports}c.m=e,c.c=o,c.d=function(e,t,n){c.o(e,t)||Object.defineProperty(e,t,{enumerable:!0,get:n})},c.r=function(e){"undefined"!==typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},c.t=function(e,t){if(1&t&&(e=c(e)),8&t)return e;if(4&t&&"object"===typeof e&&e&&e.__esModule)return e;var n=Object.create(null);if(c.r(n),Object.defineProperty(n,"default",{enumerable:!0,value:e}),2&t&&"string"!=typeof e)for(var o in e)c.d(n,o,function(t){return e[t]}.bind(null,o));return n},c.n=function(e){var t=e&&e.__esModule?function(){return e["default"]}:function(){return e};return c.d(t,"a",t),t},c.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},c.p="/";var d=window["webpackJsonp"]=window["webpackJsonp"]||[],a=d.push.bind(d);d.push=t,d=d.slice();for(var l=0;l<d.length;l++)t(d[l]);var u=a;r.push([2,"chunk-vendors"]),n()})({2:function(e,t,n){e.exports=n("7f0d")},"7f0d":function(e,t,n){"use strict";n.r(t);n("cadf"),n("551c"),n("f751"),n("097d"),n("6762"),n("2fdb");(function(){var e=0;document.addEventListener("visibilitychange",function(){if("visible"===document.visibilityState)e=performance.now();else{var t=performance.now(),n=t-e;chrome.runtime.sendMessage({type:"addViewHistory",log:{url:location.href,duration:n}})}}),["tide-dapi.moreless.io","tide-api.moreless.io"].includes(location.hostname)&&"/static/login/chrome_ext_cb.html"===location.pathname&&window.addEventListener("beforeunload",function(){var e=document.getElementById("code"),t=e.getAttribute("tide-code");chrome.runtime.sendMessage({type:"loginWithCode",code:t})},!1)})();n("a481");var o=n("e814"),i=n.n(o);function r(e,t){switch(arguments.length){case 1:return i()(Math.random()*e+1,10);case 2:return i()(Math.random()*(t-e+1)+e,10);default:return 0}}function c(e,t,n,o){var i=document.getElementById(e);return"undefined"!==typeof i&&null!==i||(i=document.createElement(t),i.id=e,n.appendChild(i),o&&o(i)),i}var d,a=r(0,5),l=chrome.i18n.getMessage("blockQuotes_".concat(a)),u=chrome.i18n.getMessage("blockEmoji_".concat(a)),s=!1;function m(e){return!s||(e.preventDefault(),e.stopImmediatePropagation(),!1)}function f(e){var t=Math.ceil(e/1e3),n=t%60,o=i()(t/60);return o=o<10?"0".concat(o):o,n=n<10?"0".concat(n):n,"".concat(o,":").concat(n)}function b(){var e=document.getElementById("tide-blocker");e.className="tide-blocker-giveup-confirm"}function p(){var e=document.getElementById("tide-blocker");e.className=""}function v(){chrome.runtime.sendMessage({type:"closeCurrentTab"})}function k(){chrome.runtime.sendMessage({type:"stopFocus"}),p(),clearTimeout(d),g()}function g(){s=!1,document.body.className=document.body.className.replace(/tide-blocker-blocked/g,""),window.setTimeout(function(){var e=document.getElementById("tide-blocker");e&&e.parentNode.removeChild(e)},300)}function h(e){if("undefined"!=typeof document.body&&null!==document.body){var t=c("tide-blocker","div",document.body),n=c("tide-blocker-container","div",t),o=c("tide-blocker-mask","div",n),i=c("tide-blocker-main","div",n),r=c("tide-blocker-remain","div",i),d=c("tide-blocker-wisecrack","div",i),a=c("tide-blocker-wisecrack-emoji","div",i),s=c("tide-blocker-close-btn","button",i,function(e){e.addEventListener("click",v,!1)}),m=c("tide-blocker-giveup-btn","button",i,function(e){e.addEventListener("click",b,!1)});n.className="tide-blocker-container",o.className="tide-blocker-mask",i.className="tide-blocker-main",r.innerText=f(e),m.innerText=chrome.i18n.getMessage("blockGiveupBtn"),s.innerText=chrome.i18n.getMessage("blockCloseBtn"),d.innerText=l,a.innerText=u;var g=c("tide-blocker-modal","div",t),h=c("tide-blocker-confirm","div",g),y=c("tide-blocker-confirm-text","div",h),w=c("tide-blocker-confirm-btns","div",h),M=c("tide-blocker-confirm-cancel-btn","button",w,function(e){e.addEventListener("click",p,!1)}),x=c("tide-blocker-confirm-btn","button",w,function(e){e.addEventListener("click",k,!1)});y.innerText=chrome.i18n.getMessage("blockConfirmGiveupText"),M.innerText=chrome.i18n.getMessage("blockConfirmGiveupCancelBtn"),x.innerText=chrome.i18n.getMessage("blockConfirmGiveupConfirmBtn");var E="tide-blocker-blocked",T=document.body.className;T.includes(E)||(document.body.className="".concat(T," ").concat(E).trim())}}function y(e){"focusing"===e.type&&(clearTimeout(d),h(e.remain),s=!0,d=setTimeout(g,2e3))}window.addEventListener("keydown",m,!0),window.addEventListener("keypress",m,!0),window.addEventListener("keyup",m,!0),chrome.runtime.onMessage.addListener(y)}});
-//# sourceMappingURL=content.js.map
+// Tide content script (MV3). Owns the immersive blocker overlay and its 1s countdown;
+// the service worker only broadcasts timer transitions.
+(function () {
+  "use strict";
+
+  var QUOTE_COUNT = 6;
+  var quoteIndex = Math.floor(Math.random() * QUOTE_COUNT);
+  var quoteText = chrome.i18n.getMessage("blockQuotes_" + quoteIndex);
+  var emojiText = chrome.i18n.getMessage("blockEmoji_" + quoteIndex);
+
+  var blocked = false;
+  var overlay = {
+    active: false,
+    paused: false,
+    deadline: 0,
+    remain: 0,
+    intervalId: null,
+  };
+
+  // ------------------------------------------------------------ page history / login callback
+
+  var hiddenAt = 0;
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      hiddenAt = performance.now();
+    } else {
+      var now = performance.now();
+      chrome.runtime.sendMessage({ type: "addViewHistory", log: { url: location.href, duration: now - hiddenAt } });
+    }
+  });
+
+  if (
+    ["tide-dapi.moreless.io", "tide-api.moreless.io"].indexOf(location.hostname) !== -1 &&
+    location.pathname === "/static/login/chrome_ext_cb.html"
+  ) {
+    window.addEventListener(
+      "beforeunload",
+      function () {
+        var el = document.getElementById("code");
+        if (el) chrome.runtime.sendMessage({ type: "loginWithCode", code: el.getAttribute("tide-code") });
+      },
+      false
+    );
+  }
+
+  // ------------------------------------------------------------ keyboard blocking
+
+  function onKey(event) {
+    if (!blocked) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return false;
+  }
+
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("keypress", onKey, true);
+  window.addEventListener("keyup", onKey, true);
+
+  // ------------------------------------------------------------ overlay helpers
+
+  function ensureElement(id, tag, parent, onClick) {
+    var el = document.getElementById(id);
+    if (el === null || typeof el === "undefined") {
+      el = document.createElement(tag);
+      el.id = id;
+      parent.appendChild(el);
+      if (onClick) el.addEventListener("click", onClick, false);
+    }
+    return el;
+  }
+
+  function formatRemain(ms) {
+    var totalSeconds = Math.ceil(ms / 1000);
+    var minutes = Math.floor(totalSeconds / 60);
+    var seconds = totalSeconds % 60;
+    var mm = minutes < 10 ? "0" + minutes : String(minutes);
+    var ss = seconds < 10 ? "0" + seconds : String(seconds);
+    return mm + ":" + ss;
+  }
+
+  function keepFocus() {
+    chrome.runtime.sendMessage({ type: "closeCurrentTab" });
+  }
+
+  function showGiveUpConfirm() {
+    var el = document.getElementById("tide-blocker");
+    if (el) el.className = "tide-blocker-giveup-confirm";
+  }
+
+  function hideGiveUpConfirm() {
+    var el = document.getElementById("tide-blocker");
+    if (el) el.className = "";
+  }
+
+  function giveUp() {
+    chrome.runtime.sendMessage({ type: "stopFocus" });
+    hideGiveUpConfirm();
+    overlay.active = false;
+    overlay.paused = false;
+    overlay.deadline = 0;
+    stopTicker();
+    removeOverlay();
+  }
+
+  function removeOverlay() {
+    blocked = false;
+    if (document.body) {
+      document.body.className = document.body.className.replace(/tide-blocker-blocked/g, "");
+    }
+    setTimeout(function () {
+      if (overlay.active) return;
+      var el = document.getElementById("tide-blocker");
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    }, 300);
+  }
+
+  function ensureOverlay() {
+    if (typeof document.body === "undefined" || document.body === null) return false;
+
+    var root = ensureElement("tide-blocker", "div", document.body);
+    var container = ensureElement("tide-blocker-container", "div", root);
+    var mask = ensureElement("tide-blocker-mask", "div", container);
+    var main = ensureElement("tide-blocker-main", "div", container);
+    ensureElement("tide-blocker-remain", "div", main);
+    var wisecrack = ensureElement("tide-blocker-wisecrack", "div", main);
+    var emojiEl = ensureElement("tide-blocker-wisecrack-emoji", "div", main);
+    var closeBtn = ensureElement("tide-blocker-close-btn", "button", main, keepFocus);
+    var giveupBtn = ensureElement("tide-blocker-giveup-btn", "button", main, showGiveUpConfirm);
+
+    container.className = "tide-blocker-container";
+    mask.className = "tide-blocker-mask";
+    main.className = "tide-blocker-main";
+    giveupBtn.innerText = chrome.i18n.getMessage("blockGiveupBtn");
+    closeBtn.innerText = chrome.i18n.getMessage("blockCloseBtn");
+    wisecrack.innerText = quoteText;
+    emojiEl.innerText = emojiText;
+
+    var modal = ensureElement("tide-blocker-modal", "div", root);
+    var confirm = ensureElement("tide-blocker-confirm", "div", modal);
+    var confirmText = ensureElement("tide-blocker-confirm-text", "div", confirm);
+    var confirmBtns = ensureElement("tide-blocker-confirm-btns", "div", confirm);
+    var cancelBtn = ensureElement("tide-blocker-confirm-cancel-btn", "button", confirmBtns, hideGiveUpConfirm);
+    var confirmBtn = ensureElement("tide-blocker-confirm-btn", "button", confirmBtns, giveUp);
+
+    confirmText.innerText = chrome.i18n.getMessage("blockConfirmGiveupText");
+    cancelBtn.innerText = chrome.i18n.getMessage("blockConfirmGiveupCancelBtn");
+    confirmBtn.innerText = chrome.i18n.getMessage("blockConfirmGiveupConfirmBtn");
+
+    var bodyClass = "tide-blocker-blocked";
+    if (document.body.className.indexOf(bodyClass) === -1) {
+      document.body.className = (document.body.className + " " + bodyClass).trim();
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ countdown ticker
+
+  function currentRemain() {
+    if (overlay.paused) return overlay.remain;
+    if (overlay.deadline) return Math.max(0, overlay.deadline - Date.now());
+    return overlay.remain;
+  }
+
+  function renderRemain() {
+    var el = document.getElementById("tide-blocker-remain");
+    if (el) el.innerText = formatRemain(currentRemain());
+  }
+
+  function startTicker() {
+    if (overlay.intervalId !== null) return;
+    overlay.intervalId = setInterval(renderRemain, 1000);
+  }
+
+  function stopTicker() {
+    if (overlay.intervalId === null) return;
+    clearInterval(overlay.intervalId);
+    overlay.intervalId = null;
+  }
+
+  function paintOverlay() {
+    if (!overlay.active) return;
+    if (ensureOverlay()) renderRemain();
+    else if (document.readyState === "loading") {
+      document.addEventListener(
+        "DOMContentLoaded",
+        function () {
+          if (!overlay.active) return;
+          if (ensureOverlay()) renderRemain();
+        },
+        { once: true }
+      );
+    }
+  }
+
+  // ------------------------------------------------------------ service worker messages
+
+  function showFocusing(message) {
+    overlay.active = true;
+    overlay.paused = Boolean(message.paused);
+    overlay.remain = typeof message.remain === "number" ? message.remain : 0;
+    blocked = true;
+
+    if (overlay.paused) {
+      overlay.deadline = 0;
+      stopTicker();
+    } else {
+      overlay.deadline =
+        typeof message.deadline === "number" && message.deadline > 0
+          ? message.deadline
+          : Date.now() + overlay.remain;
+      startTicker();
+    }
+
+    paintOverlay();
+  }
+
+  function showPaused(message) {
+    if (!overlay.active) return;
+    overlay.paused = true;
+    overlay.remain = typeof message.remain === "number" ? message.remain : Math.max(0, overlay.deadline - Date.now());
+    overlay.deadline = 0;
+    stopTicker();
+    renderRemain();
+  }
+
+  function hideOverlay() {
+    overlay.active = false;
+    overlay.paused = false;
+    overlay.deadline = 0;
+    stopTicker();
+    removeOverlay();
+  }
+
+  chrome.runtime.onMessage.addListener(function (message) {
+    if (!message || typeof message.type !== "string") return;
+    if (message.type === "focusing") showFocusing(message);
+    else if (message.type === "timer-paused") showPaused(message);
+    else if (message.type === "timer-stopped" || message.type === "timer-finished") hideOverlay();
+  });
+
+  // Tabs opened mid-session ask the worker for the current timer state.
+  chrome.runtime.sendMessage({ type: "getTimerState" }, function (reply) {
+    if (chrome.runtime.lastError) return;
+    if (reply && reply.type === "focusing") showFocusing(reply);
+  });
+})();

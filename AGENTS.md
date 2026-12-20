@@ -76,7 +76,7 @@
 | Feature | Current implementation | MV3 compatibility | Migration strategy |
 |---|---|---|---|
 | Focus timer | Background page `setInterval` (500ms), in-memory state | Incompatible: service workers can't rely on `setInterval`/in-memory state | `chrome.alarms` + timestamp-based `chrome.storage.local` persistence; reconstruct on worker restart |
-| Website blocking | Content script overlay + keyboard interception | Compatible (content scripts unchanged) | Preserve; content script runs on `<all_urls>` → move to `host_permissions` |
+| Website blocking | Content script overlay + keyboard interception | Partially compatible: placement works, but the overlay cannot rely on SW ticks (30s alarm minimum vs 1s countdown) | Content script owns overlay lifecycle + 1s local ticker; SW broadcasts `focusing` / `timer-paused` / `timer-stopped` / `timer-finished` (Task F1); runs on `<all_urls>` → `host_permissions` |
 | Background execution | Persistent background page (`background.html`) | Incompatible: MV3 requires service worker | Convert `background.js` logic to service worker; move DOM/audio offscreen or to popup |
 | Popup UI | Vue.js, reads `window.*` from background page directly | Incompatible: `chrome.extension.getBackgroundPage()` gone | Replace direct background access with message passing (`chrome.runtime.sendMessage`) |
 | Audio playback | `<audio>` in background.html DOM | Incompatible: no DOM in service worker | Offscreen document (only if background audio needed) or move to popup/content script |
@@ -130,6 +130,9 @@
 | 3 | `chrome.storage.sync` vs `chrome.storage.local` | **Keep `chrome.storage.sync`** | Easiest way — no data migration needed; `storage` permission already covers both `sync` and `local`. |
 | 4 | Google Analytics | **Remove entirely** | Remote executable code (`ssl.google-analytics.com/ga.js`) violates MV3 CSP and security rule #11 (no remotely hosted executable JavaScript). |
 | 5 | `tabs` permission | **Keep `tabs`** | `chrome.tabs.query`, `sendMessage`, `remove`, `create` are used; keeping `tabs` is the least disruptive path. |
+| 6 | Immersive overlay lifecycle | **Content script owns the overlay**; SW broadcasts transitions only | SW tick alarm is 30s (Chrome minimum) but the overlay needs a 1s countdown and must stay visible continuously. A content-script 1s `setInterval` + explicit transition messages solves both; `getTimerState` on load covers mid-focus tabs. |
+| 7 | Session expiring while SW/browser asleep | Treat as **completed** with `ended_at = deadline` when overdue beyond a freshness threshold (e.g. 60s) | Preserves the real finish time; avoids stale finish notifications and duplicate/stale reports after suspension. |
+| 8 | Reporting vs state mutation | State persisted first; reporting runs off the serial mutation queue (or a pending-report ledger) | A terminated worker must not lose the completion or re-report the same session (duplicate POST). |
 
 ---
 
@@ -164,10 +167,22 @@ Document the chosen approach: offscreen document vs popup-only audio.
 - **Acceptance:** `JSON.parse(manifest.json)` succeeds; `manifest_version === 3`; every referenced file exists on disk.
 
 #### Task B2: Update permissions and host_permissions
-- Keep `storage`, `notifications`
-- Evaluate `tabs`: remove if not needed
+- Keep `storage`, `notifications`, `tabs`
+- Add `alarms` (SW timer ticks, batcher flush, token refresh)
 - Add `host_permissions: ["<all_urls>"]` for content script
-- **Acceptance:** Each retained permission has a one-line justification in AGENTS.md.
+
+**Retained permissions with justification**
+
+| Permission | Justification |
+|---|---|
+| `storage` | Settings (`storage.sync`), focus records + page-history ledger (`storage.local`) |
+| `notifications` | Focus/break start and finish alerts, incl. button actions |
+| `tabs` | `query` / `sendMessage` / `remove` / `create` for immersive blocking (transition broadcasts, close tab on "Keep focus") |
+| `alarms` | SW timer ticks (30s minimum), page-history batcher flush, token refresh |
+| `host_permissions: "<all_urls>"` | Content script injection on every page + API calls to `tide-api.moreless.io` / `pics.tide.moreless.io` |
+
+- `host_permissions` scope (`<all_urls>` vs narrower content-script matches + explicit API hosts) may be revisited in Task H1.
+- **Acceptance:** Each retained permission has a one-line justification in the table above.
 
 ### Phase C — Background Service Worker
 
@@ -179,26 +194,35 @@ Convert `background.js` from webpack bundle to a service worker-compatible scrip
 - **Acceptance:** Service worker loads without `window is not defined` errors.
 
 #### Task C2: Migrate timer to `chrome.alarms` + timestamp persistence
-- Replace `setInterval` countdown with `chrome.alarms.create` / `chrome.alarms.onAlarm`.
-- Persist `started_at`, `duration`, `remain`, `status`, `paused_at`, `stage` in `chrome.storage.local`.
+- Replace `setInterval` countdown with `chrome.alarms.create` / `chrome.alarms.onAlarm`. The 30s alarm (Chrome minimum) drives only SW-side stage transitions, badge, and record reporting; the overlay countdown is owned by the content script (Task F1).
+- Persist `started_at`, `duration`, `remain`, `status`, `paused_at`, `stage`, `ended_at` in `chrome.storage.local`.
 - Reconstruct remaining time on worker start: `remaining = duration - (Date.now() - startedAt)`.
 - Handle paused state and accumulated elapsed time.
-- **Acceptance:** Unit-tested timer calculation; no `setInterval` for timer in service worker.
+- **Overdue sessions on restore:** if `status === "playing"` and the deadline passed by more than a freshness threshold (e.g. 60s), treat the session as completed — set `ended_at = deadline` (**not** `Date.now()`), report once, and do **not** fire a stale finish notification.
+- **Persist before network:** state mutation is written to storage **before** any network call, so a terminated worker cannot re-report the same session (duplicate POST risk).
+- **finishState ordering:** state mutation, persistence, stage advance, and notification happen first, independent of network reporting. Reporting runs off the serial mutation queue (or via a pending-report ledger like `heldRecords`).
+- **Parity note — truncation:** keep original `parseInt` truncation for `durationText(seconds)` and `negative_score` (clamped to the original 50–70 range); do not introduce `Math.round` in these paths.
+- **Acceptance:** Unit tests cover remaining-time calc, pause/resume, overdue-on-restore (`ended_at === deadline`, one report, no finish notification), and persist-before-report (restore twice → single POST); no `setInterval` for timer in service worker.
 
-#### Task C3: Migrate settings storage
-- `chrome.storage.sync.get("settings")` → keep or migrate to `chrome.storage.local`.
-- Idempotent storage migration function (schema version).
-- **Acceptance:** Migration is idempotent and non-destructive; old settings preserved.
+#### Task C3: Migrate settings storage & auth state
+- `chrome.storage.sync.get("settings")` → keep `chrome.storage.sync` (Decision #3).
+- Idempotent storage migration function (schema version), wrapped in `try/catch` so init continues if `chrome.storage.sync` fails (quota exceeded, sync unavailable/disabled).
+- **Auth state:** on 401/auth failure or logout POST failure, clear `userInfos` and its stored copy locally regardless of network outcome.
+- **Acceptance:** Migration is idempotent and non-destructive; old settings preserved; init completes when `sync` throws; local `userInfos` cleared even when the logout request fails.
 
 #### Task C4: Migrate page history batcher
 - Replace `setInterval` (3600s server-time sync, 2s batch flush) with `chrome.alarms`.
 - Persist `batchStore` in `chrome.storage.local`.
-- **Acceptance:** Batch flush still occurs; no `setInterval` in service worker.
+- `addLog` runs on the serial mutation queue (no interleaved read-modify-write with flush).
+- Flush re-reads `batchStore` after the request completes and removes **only the items it flushed**, keeping any tail appended mid-flight — never delete the whole key.
+- **Parity note — truncation:** `flushLogs` keeps the original `parseInt` truncation.
+- **Acceptance:** Batch flush still occurs; no `setInterval` in service worker; unit test: `addLog` during an in-flight flush → tail entry survives and is flushed next round.
 
 #### Task C5: Migrate notifications
 - Move `chrome.notifications` API calls into service worker.
 - Keep `onButtonClicked` listener registered at top level.
-- **Acceptance:** Notifications fire from service worker.
+- **Parity note:** `breakFinish` message/buttons key on `autoFocus` (original behavior), **not** `autoBreak` (Batch 1 code currently keys on `autoBreak` — switch it).
+- **Acceptance:** Notifications fire from service worker; breakFinish notification text and buttons match original `autoFocus` behavior.
 
 #### Task C6: Migrate API client (`XMLHttpRequest` → `fetch`)
 - Replace axios/XHR with `fetch` in service worker.
@@ -223,8 +247,10 @@ Convert `background.js` from webpack bundle to a service worker-compatible scrip
 ### Phase E — Popup & Options Refactor (message-based API)
 
 #### Task E1: Create message-based API contract
-Define message types: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTINGS`, `GET_PLAYER_STATE`, `PLAY`, `PAUSE`, etc.
-- **Acceptance:** Message types documented; validation function rejects malformed payloads.
+Define message types:
+- Popup/options ↔ SW: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTINGS`, `GET_PLAYER_STATE`, `PLAY`, `PAUSE`, etc.
+- Content ↔ SW: content→SW `getTimerState`, `addViewHistory`, `closeCurrentTab`, `stopFocus`, `loginWithCode`; SW→content `focusing`, `timer-paused`, `timer-stopped`, `timer-finished` (payloads and semantics in Task F1).
+- **Acceptance:** All message types documented (incl. the content-script transition contract); validation function rejects malformed payloads.
 
 #### Task E2: Refactor popup.js
 - Replace `chrome.extension.getBackgroundPage()` with `chrome.runtime.sendMessage` requests.
@@ -238,10 +264,29 @@ Define message types: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTI
 
 ### Phase F — Content Script & Host Permissions
 
-#### Task F1: Update content script for MV3
-- Content script logic is largely compatible (no MV2-only APIs used).
-- Ensure `chrome.runtime.sendMessage` / `chrome.runtime.onMessage` work.
-- **Acceptance:** Content script injects on all URLs; blocker overlay shows during focus; keyboard blocked.
+#### Task F1: Rework content script overlay lifecycle (content script owns the overlay)
+Batch 1 review finding: the "content script logic is largely compatible / unchanged" assumption is **wrong** and is dropped. The SW tick alarm is 30s (Chrome minimum) while the overlay hid 2s after the last `focusing` message — the overlay died ~2s in and blipped every 30s.
+
+- **Ownership:** content script owns the overlay lifecycle. It runs a local 1s `setInterval` (allowed in content scripts) to update the overlay countdown and keep it visible; the 30s SW alarm stays only for SW-side stage transitions, badge, and record reporting.
+- Countdown derives `remain` from `deadline - Date.now()` (not a decremented local counter), so throttled ticks cannot drift it.
+- Keyboard blocking + overlay DOM/CSS (`tide-blocker`, `block.css`) preserved as-is.
+
+**Message contract (content ↔ SW):**
+
+| Direction | Type | Payload / behavior |
+|---|---|---|
+| content → SW | `getTimerState` | `{}` → reply with current `focusing` payload or `{ active: false }`; sent on script load so tabs opened mid-focus block immediately |
+| content → SW | `addViewHistory` | existing page-history payload (unchanged) |
+| content → SW | `closeCurrentTab` | "Keep focus" → SW closes the tab |
+| content → SW | `stopFocus` | "Give up" → SW ends the session |
+| content → SW | `loginWithCode` | existing login callback payload (unchanged) |
+| SW → content | `focusing` | `{ started_at, duration, deadline, remain }` — on start/resume content shows overlay and starts its 1s ticker |
+| SW → content | `timer-paused` | freeze ticker and displayed countdown; overlay stays visible |
+| SW → content | `timer-stopped` | stop ticker and remove overlay |
+| SW → content | `timer-finished` | stop ticker and remove overlay |
+
+- SW broadcasts transitions from the serial mutation queue: `focusing` on start/resume, then `timer-paused` / `timer-stopped` / `timer-finished` on those transitions.
+- **Acceptance:** start focus → overlay stays visible continuously (no 30s blip) with countdown matching popup within 1s; pause freezes it; stop/finish removes it; tab opened mid-focus shows the overlay immediately; keyboard blocked; content script injects on all URLs.
 
 #### Task F2: Move `<all_urls>` match to host_permissions
 - Content script `matches` retained; add corresponding `host_permissions`.
@@ -256,8 +301,9 @@ Define message types: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTI
 ### Phase H — Security Audit
 
 #### Task H1: Permission minimization audit
-- Confirm no unused permissions; every `host_permissions` entry justified.
-- **Acceptance:** Permission table in AGENTS.md complete.
+- Confirm no unused permissions; every `host_permissions` entry justified against the Task B2 table.
+- Revisit `host_permissions` scope: `<all_urls>` vs narrower content-script matches + explicit API hosts.
+- **Acceptance:** Permission table in AGENTS.md (Task B2) verified complete and accurate.
 
 #### Task H2: Remote code scan
 - Grep for `eval(`, `new Function(`, remote script `src=`, `innerHTML` with untrusted data.
@@ -330,6 +376,9 @@ Define message types: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTI
 | `chrome.storage.sync` behavior differs from `local` | Low | Keep `sync` for settings; migration is optional |
 | Content script `<all_urls>` host permission review | Medium | Justify in permission table; consider narrower matches |
 | `setInterval`-based batcher/token-refresh breaks | Medium | Migrate to `chrome.alarms` |
+| Service worker restart / overdue session re-reported (duplicate POST) | High | Persist before network; `ended_at = deadline`; reporting off the serial queue / pending-report ledger (Task C2) |
+| Overlay stuck or blinking from coarse 30s SW ticks | High | Content script owns overlay + 1s local ticker; explicit transition broadcasts + `getTimerState` on load (Task F1) |
+| Batcher flush drops entries added mid-request | Medium | Serial mutation queue; flush re-reads and removes only flushed items (Task C4) |
 
 ---
 
@@ -340,7 +389,9 @@ Define message types: `GET_TIMER_STATE`, `SET_TIMER`, `GET_SETTINGS`, `SET_SETTI
 - [ ] No MV2 API usage (`chrome.browserAction`, `background.page`, `setInterval` timer in worker, `localStorage` in worker, `unsafe-eval`)
 - [ ] Original Tide UI preserved (popup, options, blocker overlay)
 - [ ] Timer works (start/pause/resume/skip/stop; survives worker restart)
-- [ ] Website blocking works (overlay + keyboard block during focus)
+- [ ] Website blocking works (overlay + keyboard block during focus; overlay stays visible the whole session and follows pause/stop/finish — Task F1)
+- [ ] Content ↔ SW transition contract implemented (`getTimerState`, `focusing`, `timer-paused`, `timer-stopped`, `timer-finished`)
+- [ ] No duplicate session reports after worker restart; overdue restore ends with `ended_at = deadline` (Task C2)
 - [ ] Audio works (per decision in Task A3)
 - [ ] Settings and statistics work; user data preserved
 - [ ] Permissions minimized; every permission justified
@@ -445,4 +496,4 @@ All agents (Builder, Tester, Maintainer, Documenter) must consult these official
 
 ---
 
-**Status:** Planning complete. Awaiting decisions on open questions (audio strategy, background-access pattern, sync vs local, analytics) before implementation begins.
+**Status:** Batch 1 (Phases A–C) implemented and reviewed — verdict **NEEDS WORK**. Fixes recorded in Tasks B2, C2–C5, E1, F1, H1 (overlay heartbeat ownership, overdue-session handling, persist-before-network, serial batcher queue, notification/auth parity, permission table) are pending; Builder implements them before Batch 2 (Phases D–J) starts.

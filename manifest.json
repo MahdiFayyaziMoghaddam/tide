@@ -1,7 +1,7 @@
 {
-"update_url": "https://clients2.google.com/service/update2/crx",
+  "update_url": "https://clients2.google.com/service/update2/crx",
 
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "__MSG_appName__",
   "description": "__MSG_appDesc__",
   "version": "1.1.7",
@@ -12,9 +12,12 @@
     "128": "tide_128.png"
   },
   "web_accessible_resources": [
-    "tide_128.png"
+    {
+      "resources": ["tide_128.png"],
+      "matches": ["<all_urls>"]
+    }
   ],
-  "browser_action": {
+  "action": {
     "default_icon": {
       "16": "tide_16.png",
       "48": "tide_48.png"
@@ -25,18 +28,23 @@
   "permissions": [
     "storage",
     "notifications",
-    "tabs"
+    "tabs",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "homepage_url": "https://tide.fm",
   "options_ui": {
     "page": "options.html",
-    "chrome_style": false,
     "open_in_tab": true
   },
   "background": {
-    "page": "background.html"
+    "service_worker": "background.js"
   },
-  "content_security_policy": "script-src 'self' 'unsafe-eval' https://ssl.google-analytics.com; object-src 'self'",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
   "content_scripts": [{
     "matches": [
       "<all_urls>"
@@ -46,7 +54,6 @@
     ],
     "run_at": "document_start",
     "js": [
-      "chunk-vendors.js",
       "content.js"
     ]
   }]
