@@ -179,6 +179,7 @@ Document the chosen approach: offscreen document vs popup-only audio.
 | `notifications` | Focus/break start and finish alerts, incl. button actions |
 | `tabs` | `query` / `sendMessage` / `remove` / `create` for immersive blocking (transition broadcasts, close tab on "Keep focus") |
 | `alarms` | SW timer ticks (30s minimum), page-history batcher flush, token refresh |
+| `offscreen` | Offscreen document hosting the `<audio>` player and ring sound so audio keeps playing after popup closes (Decision #1) |
 | `host_permissions: "<all_urls>"` | Content script injection on every page + API calls to `tide-api.moreless.io` / `pics.tide.moreless.io` |
 
 - `host_permissions` scope (`<all_urls>` vs narrower content-script matches + explicit API hosts) may be revisited in Task H1.
@@ -195,13 +196,13 @@ Convert `background.js` from webpack bundle to a service worker-compatible scrip
 
 #### Task C2: Migrate timer to `chrome.alarms` + timestamp persistence
 - Replace `setInterval` countdown with `chrome.alarms.create` / `chrome.alarms.onAlarm`. The 30s alarm (Chrome minimum) drives only SW-side stage transitions, badge, and record reporting; the overlay countdown is owned by the content script (Task F1).
-- Persist `started_at`, `duration`, `remain`, `status`, `paused_at`, `stage`, `ended_at` in `chrome.storage.local`.
+- Persist `started_at`, `duration`, `remain`, `status`, `paused_at`, `stage` in `chrome.storage.local`. (`ended_at` is **not** persisted timer state — it lives only in the record ledger written at completion.)
 - Reconstruct remaining time on worker start: `remaining = duration - (Date.now() - startedAt)`.
 - Handle paused state and accumulated elapsed time.
 - **Overdue sessions on restore:** if `status === "playing"` and the deadline passed by more than a freshness threshold (e.g. 60s), treat the session as completed — set `ended_at = deadline` (**not** `Date.now()`), report once, and do **not** fire a stale finish notification.
 - **Persist before network:** state mutation is written to storage **before** any network call, so a terminated worker cannot re-report the same session (duplicate POST risk).
 - **finishState ordering:** state mutation, persistence, stage advance, and notification happen first, independent of network reporting. Reporting runs off the serial mutation queue (or via a pending-report ledger like `heldRecords`).
-- **Parity note — truncation:** keep original `parseInt` truncation for `durationText(seconds)` and `negative_score` (clamped to the original 50–70 range); do not introduce `Math.round` in these paths.
+- **Parity note — truncation:** keep original `parseInt` truncation for `durationText(seconds)`, `negative_score` (clamped to the original 50–70 range), and `fetchRecords` `localtime`; do not introduce `Math.round` in these paths (current Batch 1 code uses `Math.round` for `localtime` — switch it to `parseInt`).
 - **Acceptance:** Unit tests cover remaining-time calc, pause/resume, overdue-on-restore (`ended_at === deadline`, one report, no finish notification), and persist-before-report (restore twice → single POST); no `setInterval` for timer in service worker.
 
 #### Task C3: Migrate settings storage & auth state
@@ -261,6 +262,13 @@ Define message types:
 - Replace `chrome.extension.getBackgroundPage()` with messages.
 - Settings read/written via `chrome.storage` directly or via service worker messages.
 - **Acceptance:** Options page loads; settings changes persist; whitelist add/edit/delete works.
+
+#### Task E4: Settings & lifecycle wiring (Batch 1 review notes)
+- `init()` must not block timer/overlay readiness on network sync: do not `await syncAll()` before `ready` (or answer `getTimerState` from storage independently); add a fetch timeout.
+- Whitelist edits mid-session must update overlays: `storage.onChanged` on `whiteList` should broadcast `focusing` / `timer-stopped` (original converged within ~2 s; current code waits for the next transition).
+- `clearAuth()` on 401 should also broadcast a `logout` message to open options pages.
+- When wiring `setFocusDuration` / `resetState` / `resumeState`, add the missing status guards and transition broadcasts (e.g. `resumeState` currently flips from `stop`; guard `status !== "pause"`).
+- **Acceptance:** `getTimerState` answers while sync is slow/failing; a whitelist edit mid-session updates open overlays within ~2 s; 401 logout reaches open options pages; `resumeState` rejects when `status !== "pause"` and `setFocusDuration`/`resetState` respect status guards and broadcast transitions.
 
 ### Phase F — Content Script & Host Permissions
 
@@ -329,6 +337,10 @@ Batch 1 review finding: the "content script logic is largely compatible / unchan
 - Domain normalization / matching.
 - Rule generation (if DNR added).
 - Message validation.
+- Overdue-on-restore: `ended_at === deadline`, exactly one report, no finish notification.
+- Persist-before-report: restore twice → single POST (no duplicate).
+- `migrate()`: when `chrome.storage.sync` throws, init still completes and defaults load.
+- Batcher: `addLog` during an in-flight flush → tail entry survives and flushes next round.
 - **Acceptance:** All unit tests pass.
 
 #### Task I3: Integration tests
@@ -379,6 +391,7 @@ Batch 1 review finding: the "content script logic is largely compatible / unchan
 | Service worker restart / overdue session re-reported (duplicate POST) | High | Persist before network; `ended_at = deadline`; reporting off the serial queue / pending-report ledger (Task C2) |
 | Overlay stuck or blinking from coarse 30s SW ticks | High | Content script owns overlay + 1s local ticker; explicit transition broadcasts + `getTimerState` on load (Task F1) |
 | Batcher flush drops entries added mid-request | Medium | Serial mutation queue; flush re-reads and removes only flushed items (Task C4) |
+| At-least-once reporting window: POST succeeds, then SW dies before removing held records/logs → duplicate on next flush | Medium | Best-effort; acceptable, documented as a known limitation |
 
 ---
 
@@ -496,4 +509,4 @@ All agents (Builder, Tester, Maintainer, Documenter) must consult these official
 
 ---
 
-**Status:** Batch 1 (Phases A–C) implemented and reviewed — verdict **NEEDS WORK**. Fixes recorded in Tasks B2, C2–C5, E1, F1, H1 (overlay heartbeat ownership, overdue-session handling, persist-before-network, serial batcher queue, notification/auth parity, permission table) are pending; Builder implements them before Batch 2 (Phases D–J) starts.
+**Status:** Batch 1 (Phases A–C) committed as `000e0de` (review verdict: APPROVE WITH NOTES); follow-ups recorded in Tasks B2, C2–C5, E1, E4, F1, H1, I2 and Section 6. Batch 2 (Phase D, offscreen audio) in progress.

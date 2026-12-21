@@ -41,14 +41,6 @@ let userInfos = null;
 let recordsData = { ...ZERO_RECORDS };
 let clockOffset = 0; // server time minus local time, ms
 
-// Phase D: offscreen audio. The player and its notification ring are implemented there;
-// these no-ops keep the timer/notification call sites in place.
-const player = {
-  play() {},
-  pause() {},
-  stop() {},
-};
-
 function logError(error) {
   console.error("[tide]", error);
 }
@@ -84,6 +76,221 @@ async function request({ url, method = "GET", data, params }) {
     throw body || { code: -1, msg: response.statusText };
   }
   return body || { msg: "ok" };
+}
+
+// ---------------------------------------------------------------- scenes & picker
+
+const FALLBACK_SCENES = [
+  {
+    id: "ocean",
+    name: { "zh-Hans": "海浪", "zh-Hant": "海洋", en: "Ocean" },
+    sound_url: "https://pics.tide.moreless.io/chrome/scene_ocean.mp3",
+    cover_url: "http://pics.tide.moreless.io/preset_img/preset_focus_ocean.jpeg",
+    scene_masks: ["170,170,170,0.56", "8,8,8,0.56"],
+    primary_color: "21,95,106,1",
+  },
+  {
+    id: "rain",
+    name: { "zh-Hans": "雨天", "zh-Hant": "雨天", en: "Rain" },
+    sound_url: "https://pics.tide.moreless.io/chrome/scene_rain.mp3",
+    cover_url: "http://pics.tide.moreless.io/preset_img/preset_focus_rain.jpeg",
+    scene_masks: ["157,211,255,0.56", "0,40,80,0.56"],
+    primary_color: "28,53,23,1",
+  },
+  {
+    id: "forest",
+    name: { "zh-Hans": "森林", "zh-Hant": "森林", en: "Forest" },
+    sound_url: "https://pics.tide.moreless.io/chrome/scene_forest.mp3",
+    cover_url: "http://pics.tide.moreless.io/scenes/ln1kjd0GnkYXV_LsgFjOlsQRav5j",
+    scene_masks: ["145,255,199,0.56", "0,60,0,0.56"],
+    primary_color: "6, 39, 12, 1",
+  },
+  {
+    id: "muse",
+    name: { "zh-Hans": "冥想", "zh-Hant": "冥想", en: "Muse" },
+    sound_url: "https://pics.tide.moreless.io/chrome/scene_meditation.mp3",
+    cover_url: "http://pics.tide.moreless.io/preset_img/preset_focus_muse.jpeg",
+    scene_masks: ["234,189,255,0.56", "33,2,63,0.56"],
+    primary_color: "96,91,90,1",
+  },
+  {
+    id: "cafe",
+    name: { "zh-Hans": "咖啡", "zh-Hant": "咖啡店", en: "Café" },
+    sound_url: "https://pics.tide.moreless.io/chrome/scene_coffee.mp3",
+    cover_url: "http://pics.tide.moreless.io/scenes/FsHwADXbmEVcvdx7arLfykNsk-k6",
+    scene_masks: ["255,158,128,0.56", "123,29,0,0.56"],
+    primary_color: "30,30,30,1.0",
+  },
+];
+
+let picker = { scenes: FALLBACK_SCENES, current: 0 };
+
+function validSceneIndex(index) {
+  return Number.isInteger(index) && index >= 0 && index < picker.scenes.length;
+}
+
+function isValidVolume(volume) {
+  return typeof volume === "number" && Number.isFinite(volume) && volume >= 0 && volume <= 1;
+}
+
+function clampSceneIndex(index) {
+  if (!Number.isInteger(index) || index < 0) return 0;
+  return index >= picker.scenes.length ? 0 : index;
+}
+
+function sceneSoundUrl() {
+  const scene = picker.scenes[picker.current];
+  return scene && typeof scene.sound_url === "string" ? scene.sound_url : "";
+}
+
+function persistPicker() {
+  return chrome.storage.local
+    .set({ picker: { scenes: picker.scenes, current: picker.current } })
+    .catch(logError);
+}
+
+// Original scene-picker setIndex: only acts on a real change.
+function setScene(index) {
+  if (!validSceneIndex(index) || picker.current === index) return;
+  picker.current = index;
+  persistPicker();
+  player.setUrl(sceneSoundUrl());
+}
+
+async function loadPicker() {
+  const stored = (await chrome.storage.local.get("picker")).picker;
+  if (!stored || !Array.isArray(stored.scenes) || !stored.scenes.length) return;
+  picker = { scenes: stored.scenes, current: 0 };
+  picker.current = validSceneIndex(stored.current) ? stored.current : 0;
+}
+
+async function refreshScenes() {
+  const configs = await request({ url: "/v1/chrome_ext/configs" });
+  if (!configs || !Array.isArray(configs.scenes) || !configs.scenes.length) return;
+  picker.scenes = configs.scenes;
+  picker.current = clampSceneIndex(picker.current);
+  await persistPicker();
+  player.setUrl(sceneSoundUrl());
+}
+
+// ---------------------------------------------------------------- audio player (offscreen)
+
+const OFFSCREEN_URL = chrome.runtime.getURL("offscreen.html");
+const EXTENSION_ORIGIN = chrome.runtime.getURL("");
+
+const PRIVILEGED_PLAYER_TYPES = [
+  "GET_PLAYER_STATE",
+  "PLAY",
+  "PAUSE",
+  "STOP",
+  "MUTE_TOGGLE",
+  "SET_VOLUME",
+  "SET_SCENE",
+  "SET_INDEX",
+  "NEXT_SCENE",
+  "PREV_SCENE",
+];
+
+// Player state lives here in the worker so it survives offscreen document close/recreate.
+const player = {
+  status: "stop",
+  progress: 0,
+  muted: false,
+  play() {
+    player.status = "playing";
+    postOffscreen({ type: "offscreen-play", url: sceneSoundUrl(), muted: player.muted }, true);
+  },
+  pause() {
+    player.status = "pause";
+    postOffscreen({ type: "offscreen-pause" });
+  },
+  stop() {
+    player.status = "stop";
+    player.progress = 0;
+    postOffscreen({ type: "offscreen-stop" });
+  },
+  setUrl(url) {
+    if (typeof url !== "string" || !url) return;
+    postOffscreen({ type: "offscreen-set-url", url });
+  },
+  muteOn() {
+    player.muted = false;
+    savePlayerMuted();
+    postOffscreen({ type: "offscreen-mute", muted: false });
+  },
+  muteOff() {
+    player.muted = true;
+    savePlayerMuted();
+    postOffscreen({ type: "offscreen-mute", muted: true });
+  },
+};
+
+function savePlayerMuted() {
+  chrome.storage.local.set({ player: { muted: player.muted } }).catch(logError);
+}
+
+let offscreenCreating = null;
+let offscreenQueue = Promise.resolve();
+
+async function hasOffscreenDocument() {
+  if (chrome.runtime.getContexts) {
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
+    return contexts.length > 0;
+  }
+  return Boolean(chrome.offscreen.hasDocument && (await chrome.offscreen.hasDocument()));
+}
+
+async function ensureOffscreenDocument() {
+  if (await hasOffscreenDocument()) return;
+  if (!offscreenCreating) {
+    offscreenCreating = chrome.offscreen
+      .createDocument({
+        url: "offscreen.html",
+        reasons: ["AUDIO_PLAYBACK"],
+        justification: "Play scene and notification sounds",
+      })
+      .catch(async (error) => {
+        // A concurrent caller may have created it already.
+        if (!(await hasOffscreenDocument())) throw error;
+      })
+      .finally(() => {
+        offscreenCreating = null;
+      });
+  }
+  await offscreenCreating;
+}
+
+async function closeOffscreenDocument() {
+  if (!(await hasOffscreenDocument())) return;
+  await chrome.offscreen.closeDocument().catch(logError);
+}
+
+// Messages are serialized so rapid play/pause/stop calls reach the document in order.
+function postOffscreen(message, ensure = false) {
+  offscreenQueue = offscreenQueue
+    .then(async () => {
+      if (ensure) await ensureOffscreenDocument();
+      else if (!(await hasOffscreenDocument())) return;
+      await chrome.runtime.sendMessage(message);
+    })
+    .catch(logError);
+  return offscreenQueue;
+}
+
+function handleOffscreenIdle() {
+  if (player.status !== "stop") return;
+  offscreenQueue = offscreenQueue.then(closeOffscreenDocument).catch(logError);
+}
+
+function ringPlay() {
+  postOffscreen({ type: "offscreen-ring" }, true);
+}
+
+function playerSnapshot() {
+  return {
+    player: { status: player.status, progress: player.progress, muted: player.muted },
+    picker: { scenes: picker.scenes, current: picker.current },
+  };
 }
 
 // ---------------------------------------------------------------- timer state
@@ -267,14 +474,17 @@ function resumeState(state) {
   closePause(state);
   state.status = "playing";
   state.deadline = Date.now() + state.remain;
-  if (state.stage === "focus" && typeof queueTransition === "function") {
-    queueTransition({
-      type: "focusing",
-      remain: state.remain,
-      started_at: state.started_at,
-      duration: state.duration,
-      deadline: state.deadline,
-    });
+  if (state.stage === "focus") {
+    player.play();
+    if (typeof queueTransition === "function") {
+      queueTransition({
+        type: "focusing",
+        remain: state.remain,
+        started_at: state.started_at,
+        duration: state.duration,
+        deadline: state.deadline,
+      });
+    }
   }
 }
 
@@ -284,8 +494,11 @@ function pauseState(state) {
   state.deadline = 0;
   state.status = "pause";
   state.paused_at = Date.now();
-  if (state.stage === "focus" && typeof queueTransition === "function") {
-    queueTransition({ type: "timer-paused", remain: state.remain });
+  if (state.stage === "focus") {
+    player.pause();
+    if (typeof queueTransition === "function") {
+      queueTransition({ type: "timer-paused", remain: state.remain });
+    }
   }
 }
 
@@ -302,6 +515,7 @@ async function stopState(state) {
   if (wasFocus) {
     closePause(state);
     queueReport(buildRecord(state, false, false));
+    player.stop();
   }
   state.remain = state.duration;
   state.deadline = 0;
@@ -552,7 +766,7 @@ async function fetchRecords() {
         url: "/v1/chrome_ext/users/self/focus/records/report",
         params: {
           time_zone_offset: -60 * new Date().getTimezoneOffset(),
-          localtime: Math.round(Date.now() / 1000),
+          localtime: parseInt(Date.now() / 1000, 10),
         },
       });
       return recordsData;
@@ -639,6 +853,7 @@ function durationText(seconds) {
 
 function notify(id, options) {
   chrome.notifications.create(id, options).catch(logError);
+  ringPlay();
 }
 
 function focusFinishNotification(duration, todayTimes, lastBreak, nextIsLongBreak) {
@@ -770,7 +985,121 @@ async function refreshToken() {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") return false;
 
+  // Privileged player messages accept extension pages (popup/options/offscreen), never tabs or web pages.
+  const fromExtensionPage = Boolean(
+    sender && !sender.tab && typeof sender.url === "string" && sender.url.startsWith(EXTENSION_ORIGIN)
+  );
+  const fromOffscreen = Boolean(sender && sender.url === OFFSCREEN_URL);
+  const offscreenEvent = message.type.startsWith("player-") || message.type === "offscreen-idle";
+  if (offscreenEvent && !fromOffscreen) {
+    sendResponse({ error: "unauthorized" });
+    return true;
+  }
+  if (PRIVILEGED_PLAYER_TYPES.includes(message.type) && !fromExtensionPage) {
+    sendResponse({ error: "unauthorized" });
+    return true;
+  }
+
   switch (message.type) {
+    case "player-play":
+      player.status = "playing";
+      ready
+        .then(() =>
+          op((state) => {
+            if (state.status !== "playing") startState(state);
+          })
+        )
+        .catch(logError);
+      break;
+    case "player-pause":
+      if (typeof message.status === "string") player.status = message.status;
+      ready
+        .then(() =>
+          op(async (state) => {
+            if (state.status !== "playing" || state.stage !== "focus") return;
+            if (settings.immersiveMode) await stopState(state);
+            else pauseState(state);
+          })
+        )
+        .catch(logError);
+      break;
+    case "player-progress":
+      if (typeof message.progress === "number" && Number.isFinite(message.progress)) player.progress = message.progress;
+      break;
+    case "offscreen-idle":
+      handleOffscreenIdle();
+      break;
+    case "GET_PLAYER_STATE":
+      ready
+        .then(() => sendResponse(playerSnapshot()))
+        .catch((error) => {
+          logError(error);
+          sendResponse(null);
+        });
+      return true;
+    case "PLAY":
+      player.play();
+      sendResponse({ ok: true });
+      break;
+    case "PAUSE":
+      player.pause();
+      sendResponse({ ok: true });
+      break;
+    case "STOP":
+      player.stop();
+      sendResponse({ ok: true });
+      break;
+    case "MUTE_TOGGLE":
+      if (player.muted) player.muteOn();
+      else player.muteOff();
+      sendResponse({ ok: true, muted: player.muted });
+      break;
+    case "SET_VOLUME":
+      if (!isValidVolume(message.volume)) {
+        sendResponse({ ok: false, error: "invalid volume" });
+        break;
+      }
+      postOffscreen({ type: "offscreen-set-volume", volume: message.volume });
+      sendResponse({ ok: true });
+      break;
+    case "SET_SCENE":
+    case "SET_INDEX":
+      ready
+        .then(() => {
+          if (!validSceneIndex(message.index)) {
+            sendResponse({ ok: false, error: "invalid index" });
+            return;
+          }
+          setScene(message.index);
+          sendResponse({ ok: true, current: picker.current });
+        })
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "NEXT_SCENE":
+      ready
+        .then(() => {
+          setScene(picker.current >= picker.scenes.length - 1 ? 0 : picker.current + 1);
+          sendResponse({ ok: true, current: picker.current });
+        })
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "PREV_SCENE":
+      ready
+        .then(() => {
+          setScene(picker.current <= 0 ? picker.scenes.length - 1 : picker.current - 1);
+          sendResponse({ ok: true, current: picker.current });
+        })
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
     case "getTimerState":
       if (!sender || !sender.tab) return false;
       ready
@@ -932,6 +1261,7 @@ async function restoreTimer() {
   }
   await persist(state);
   await runPostPersist();
+  return state;
 }
 
 let syncing = null;
@@ -974,7 +1304,15 @@ async function init() {
 
   chrome.action.setBadgeBackgroundColor({ color: "#8E8E93" });
 
-  await restoreTimer();
+  await loadPicker();
+  const storedPlayer = (await chrome.storage.local.get("player")).player;
+  if (storedPlayer && typeof storedPlayer.muted === "boolean") player.muted = storedPlayer.muted;
+
+  const state = await restoreTimer();
+  if (state.status === "playing" && state.stage === "focus") player.play();
+
+  // Scene list refresh runs off the ready path so a slow API cannot block startup.
+  refreshScenes().catch(() => {});
 
   await ensurePeriodicAlarm(ALARM.serverTime, 60);
   await ensurePeriodicAlarm(ALARM.tokenRefresh, 1440);
