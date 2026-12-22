@@ -60,6 +60,7 @@ function normalizeSettings(value) {
 
 async function request({ url, method = "GET", data, params }) {
   const query = params ? `?${new URLSearchParams(params)}` : "";
+  const timeout = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
   const response = await fetch(API_BASE + url + query, {
     method,
     credentials: "include",
@@ -69,6 +70,7 @@ async function request({ url, method = "GET", data, params }) {
       "ML-AppID": "7",
     },
     body: data === undefined ? undefined : JSON.stringify(data),
+    signal: timeout,
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -190,6 +192,45 @@ const PRIVILEGED_PLAYER_TYPES = [
   "NEXT_SCENE",
   "PREV_SCENE",
 ];
+
+// Extension-page-only contract (popup/options <-> service worker):
+// timer: GET_TIMER_STATE, START_TIMER, PAUSE_TIMER, RESUME_TIMER, SKIP_TIMER, STOP_TIMER, RESET_TIMER, SET_FOCUS_DURATION
+// settings: GET_SETTINGS, SET_SETTINGS; account: GET_USER, REFRESH_USER, REQUEST_LOGIN, LOGOUT
+// data: GET_RECORDS, GET_PAGE_HISTORIES; player/scene: PRIVILEGED_PLAYER_TYPES
+// content script: getTimerState, closeCurrentTab, addViewHistory, stopFocus, loginWithCode
+// offscreen: player-play, player-pause, player-progress, offscreen-idle
+const EXTENSION_PAGE_TYPES = new Set([
+  ...PRIVILEGED_PLAYER_TYPES,
+  "GET_TIMER_STATE",
+  "START_TIMER",
+  "PAUSE_TIMER",
+  "RESUME_TIMER",
+  "SKIP_TIMER",
+  "STOP_TIMER",
+  "RESET_TIMER",
+  "SET_FOCUS_DURATION",
+  "GET_SETTINGS",
+  "SET_SETTINGS",
+  "GET_USER",
+  "REFRESH_USER",
+  "REQUEST_LOGIN",
+  "LOGOUT",
+  "GET_RECORDS",
+  "GET_PAGE_HISTORIES",
+]);
+
+const MESSAGE_TYPES = new Set([
+  ...EXTENSION_PAGE_TYPES,
+  "player-play",
+  "player-pause",
+  "player-progress",
+  "offscreen-idle",
+  "getTimerState",
+  "closeCurrentTab",
+  "addViewHistory",
+  "stopFocus",
+  "loginWithCode",
+]);
 
 // Player state lives here in the worker so it survives offscreen document close/recreate.
 const player = {
@@ -358,6 +399,21 @@ function updateBadge(state) {
   }
 }
 
+async function timerSnapshot() {
+  const state = await readTimer();
+  return {
+    status: state.status,
+    stage: state.stage,
+    duration: state.duration,
+    remain: remaining(state),
+    started_at: state.started_at,
+    deadline: state.deadline,
+    paused_at: state.paused_at,
+    paused: state.status === "pause",
+    cycle: state.cycle,
+  };
+}
+
 async function syncTimerAlarms(state) {
   if (state.status !== "playing") {
     await chrome.alarms.clear(ALARM.tick);
@@ -381,6 +437,18 @@ async function broadcast(message) {
       if (!tab.url || isWhitelistedTab(tab)) return undefined;
       return chrome.tabs.sendMessage(tab.id, message).catch(() => {});
     })
+  );
+}
+
+function broadcastWhitelistUpdate(snapshot) {
+  return chrome.tabs.query({}).then((tabs) =>
+    Promise.all(
+      tabs.map((tab) => {
+        if (!tab.url) return undefined;
+        const message = isWhitelistedTab(tab) ? { type: "timer-stopped" } : { type: "focusing", ...snapshot };
+        return chrome.tabs.sendMessage(tab.id, message).catch(() => {});
+      })
+    )
   );
 }
 
@@ -449,6 +517,7 @@ function op(mutate) {
 // ---------------------------------------------------------------- timer actions
 
 function startState(state) {
+  if (state.status === "playing") return;
   // A focus session older than an hour starts a fresh cycle.
   if (state.stage === "focus" && state.focusFinishedAt && Date.now() > state.focusFinishedAt + 3600000) state.cycle = 0;
   state.status = "playing";
@@ -470,7 +539,7 @@ function startState(state) {
 }
 
 function resumeState(state) {
-  if (state.status === "playing") return;
+  if (state.status !== "pause") return;
   closePause(state);
   state.status = "playing";
   state.deadline = Date.now() + state.remain;
@@ -527,26 +596,31 @@ async function stopState(state) {
   if (wasFocus) queueTransition({ type: "timer-stopped" });
 }
 
-// pauseState / resumeState / resetState / setFocusDuration stay unwired until Phase E maps the popup actions to messages.
-
 async function skipState(state) {
   if (state.stage === "focus") return;
   await finishState(state, true);
 }
 
 function resetState(state) {
+  if (state.status === "playing") return;
   state.status = "stop";
   state.started_at = 0;
   state.deadline = 0;
   state.paused_at = 0;
   state.pauses = [];
   applyStage(state);
+  player.stop();
+  queueTransition({ type: "timer-stopped" });
 }
 
 async function setFocusDuration(duration) {
   settings = { ...settings, focusDuration: duration };
   await chrome.storage.sync.set({ settings, focusDuration: duration });
-  await op((state) => applyStage(state));
+  await op((state) => {
+    if (state.status !== "stop") return;
+    applyStage(state);
+    queueTransition({ type: "timer-stopped" });
+  });
 }
 
 async function tickState(state) {
@@ -928,6 +1002,7 @@ async function clearAuth() {
   userInfos = null;
   await chrome.storage.local.remove("userInfos");
   recordsData = { ...ZERO_RECORDS };
+  chrome.runtime.sendMessage({ type: "logout" }).catch(() => {});
 }
 
 async function initUserInfos(infos) {
@@ -967,7 +1042,6 @@ async function logout(data) {
     logError(error);
   }
   await clearAuth();
-  chrome.runtime.sendMessage({ type: "logout" }).catch(() => {});
 }
 
 async function refreshToken() {
@@ -982,21 +1056,54 @@ async function refreshToken() {
 
 // ---------------------------------------------------------------- listeners
 
+function validateMessage(message) {
+  if (!MESSAGE_TYPES.has(message.type)) return "unknown message type";
+  switch (message.type) {
+    case "SET_FOCUS_DURATION":
+      return Number.isFinite(message.duration) && message.duration > 0 && message.duration <= 86400000 ? null : "invalid duration";
+    case "SET_VOLUME":
+      return typeof message.volume === "number" && message.volume >= 0 && message.volume <= 1 ? null : "invalid volume";
+    case "SET_SCENE":
+    case "SET_INDEX":
+      return Number.isInteger(message.index) && message.index >= 0 ? null : "invalid index";
+    case "SET_SETTINGS":
+      return message.settings && typeof message.settings === "object" && !Array.isArray(message.settings) ? null : "invalid settings";
+    case "loginWithCode":
+      return typeof message.code === "string" && message.code.length > 0 ? null : "invalid code";
+    case "addViewHistory":
+      return message.log && typeof message.log.url === "string" && Number.isFinite(message.log.duration) ? null : "invalid log";
+    default:
+      return null;
+  }
+}
+
+function runOp(mutate, sendResponse) {
+  op(mutate)
+    .then(() => sendResponse({ ok: true }))
+    .catch((error) => {
+      logError(error);
+      sendResponse({ ok: false });
+    });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") return false;
 
-  // Privileged player messages accept extension pages (popup/options/offscreen), never tabs or web pages.
-  const fromExtensionPage = Boolean(
-    sender && !sender.tab && typeof sender.url === "string" && sender.url.startsWith(EXTENSION_ORIGIN)
-  );
+  // Extension pages (popup/options, incl. options opened in a tab) carry an extension-origin URL; content scripts carry the web page URL.
+  const fromExtensionPage = Boolean(sender && typeof sender.url === "string" && sender.url.startsWith(EXTENSION_ORIGIN));
   const fromOffscreen = Boolean(sender && sender.url === OFFSCREEN_URL);
   const offscreenEvent = message.type.startsWith("player-") || message.type === "offscreen-idle";
   if (offscreenEvent && !fromOffscreen) {
     sendResponse({ error: "unauthorized" });
     return true;
   }
-  if (PRIVILEGED_PLAYER_TYPES.includes(message.type) && !fromExtensionPage) {
+  if (EXTENSION_PAGE_TYPES.has(message.type) && !fromExtensionPage) {
     sendResponse({ error: "unauthorized" });
+    return true;
+  }
+  const invalid = validateMessage(message);
+  if (invalid) {
+    sendResponse({ error: invalid });
     return true;
   }
 
@@ -1098,6 +1205,119 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         .catch((error) => {
           logError(error);
           sendResponse({ ok: false });
+        });
+      return true;
+    case "GET_TIMER_STATE":
+      ready
+        .then(timerSnapshot)
+        .then(sendResponse)
+        .catch((error) => {
+          logError(error);
+          sendResponse(null);
+        });
+      return true;
+    case "START_TIMER":
+      runOp((state) => {
+        if (state.status === "stop" || state.status === "finish") startState(state);
+      }, sendResponse);
+      return true;
+    case "PAUSE_TIMER":
+      runOp(pauseState, sendResponse);
+      return true;
+    case "RESUME_TIMER":
+      runOp(resumeState, sendResponse);
+      return true;
+    case "SKIP_TIMER":
+      runOp(skipState, sendResponse);
+      return true;
+    case "STOP_TIMER":
+      runOp(stopState, sendResponse);
+      return true;
+    case "RESET_TIMER":
+      runOp(resetState, sendResponse);
+      return true;
+    case "SET_FOCUS_DURATION":
+      setFocusDuration(message.duration)
+        .then(() => sendResponse({ ok: true }))
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "GET_SETTINGS":
+      ready
+        .then(() => sendResponse({ settings }))
+        .catch((error) => {
+          logError(error);
+          sendResponse(null);
+        });
+      return true;
+    case "SET_SETTINGS":
+      ready
+        .then(async () => {
+          const next = normalizeSettings(message.settings);
+          settings = next;
+          await chrome.storage.sync.set({ settings: next });
+          sendResponse({ ok: true, settings: next });
+        })
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "GET_USER":
+      ready
+        .then(() => sendResponse({ userInfos }))
+        .catch((error) => {
+          logError(error);
+          sendResponse(null);
+        });
+      return true;
+    case "REFRESH_USER":
+      ready
+        .then(async () => {
+          await initUserInfos();
+          if (userInfos) chrome.runtime.sendMessage({ type: "logined", userInfos }).catch(() => {});
+          else chrome.runtime.sendMessage({ type: "logout" }).catch(() => {});
+          sendResponse({ userInfos });
+        })
+        .catch((error) => {
+          logError(error);
+          sendResponse({ userInfos: null });
+        });
+      return true;
+    case "REQUEST_LOGIN":
+      requestLogin()
+        .then(() => sendResponse({ ok: true }))
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "LOGOUT":
+      logout(message.data || {})
+        .then(() => sendResponse({ ok: true }))
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ok: false });
+        });
+      return true;
+    case "GET_RECORDS":
+      ready
+        .then(fetchRecords)
+        .then((records) => sendResponse(records || { ...ZERO_RECORDS }))
+        .catch((error) => {
+          logError(error);
+          sendResponse({ ...ZERO_RECORDS });
+        });
+      return true;
+    case "GET_PAGE_HISTORIES":
+      ready
+        .then(async () => (await chrome.storage.local.get("batchStore")).batchStore || [])
+        .then((logs) => sendResponse(logs))
+        .catch((error) => {
+          logError(error);
+          sendResponse([]);
         });
       return true;
     case "getTimerState":
@@ -1204,6 +1424,21 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       previous.breakDuration !== settings.breakDuration ||
       previous.longBreakDuration !== settings.longBreakDuration;
     if (durationChanged && state.status === "stop") applyStage(state);
+    if (
+      settings.immersiveMode &&
+      JSON.stringify(previous.whiteList || []) !== JSON.stringify(settings.whiteList || []) &&
+      state.stage === "focus" &&
+      (state.status === "playing" || state.status === "pause")
+    ) {
+      const snapshot = {
+        remain: remaining(state),
+        started_at: state.started_at,
+        duration: state.duration,
+        deadline: state.status === "playing" ? state.deadline : 0,
+        paused: state.status === "pause",
+      };
+      afterPersist(() => broadcastWhitelistUpdate(snapshot));
+    }
     if (
       previous.immersiveMode !== settings.immersiveMode &&
       state.stage === "focus" &&
@@ -1318,7 +1553,7 @@ async function init() {
   await ensurePeriodicAlarm(ALARM.tokenRefresh, 1440);
 
   const { lastSyncAt = 0 } = await chrome.storage.local.get("lastSyncAt");
-  if (Date.now() - lastSyncAt > 600000) await syncAll();
+  if (Date.now() - lastSyncAt > 600000) syncAll().catch(logError);
   flushHeldRecords().catch(logError);
 }
 
