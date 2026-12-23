@@ -34,7 +34,7 @@ All original features are preserved: focus timer (start/pause/resume/skip/stop),
 
 1. Open Chrome → `chrome://extensions`.
 2. Enable **Developer mode**.
-3. Click **Load unpacked** and select this folder (`I:\Projects\tide`).
+3. Click **Load unpacked** and select this folder.
 4. Pin the extension and click its icon to open the popup.
 
 > `host_permissions` includes `<all_urls>` so the content script can run on any page you focus; Chrome may prompt to grant host access on first load.
