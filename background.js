@@ -518,6 +518,7 @@ function op(mutate) {
 
 function startState(state) {
   if (state.status === "playing") return;
+  if (state.remain <= 0) return;
   // A focus session older than an hour starts a fresh cycle.
   if (state.stage === "focus" && state.focusFinishedAt && Date.now() > state.focusFinishedAt + 3600000) state.cycle = 0;
   state.status = "playing";
@@ -597,7 +598,7 @@ async function stopState(state) {
 }
 
 async function skipState(state) {
-  if (state.stage === "focus") return;
+  if (state.status !== "playing") return;
   await finishState(state, true);
 }
 
@@ -626,10 +627,11 @@ async function setFocusDuration(duration) {
 async function tickState(state) {
   if (state.status !== "playing") return;
   state.remain = remaining(state);
-  if (state.remain <= 0) await finishState(state, false);
+  if (state.remain <= 0) await finishState(state, false, state.deadline);
 }
 
 async function finishState(state, silent, endedAt, autoStart = true) {
+  if (state.status !== "playing") return;
   if (state.status === "playing") state.remain = remaining(state);
   const stages = buildStages();
   const finishedStage = state.stage;
@@ -647,7 +649,10 @@ async function finishState(state, silent, endedAt, autoStart = true) {
   applyStage(state);
   player.stop();
 
-  if (finishedStage === "focus") queueTransition({ type: "timer-finished" });
+  if (!silent) {
+    if (finishedStage === "focus") queueTransition({ type: "timer-finished" });
+    else queueTransition({ type: "timer-stopped" });
+  }
   queueReport(record);
   if (!silent) {
     afterPersist(() => {
@@ -660,8 +665,13 @@ async function finishState(state, silent, endedAt, autoStart = true) {
   if (!autoStart) return;
   if (settings.workMode && entered === "focus" && settings.autoFocus) {
     state.autoFocusCount += 1;
-    if (!settings.autoFocusCycle || state.autoFocusCount < settings.autoFocusCycle) startState(state);
-    else state.autoFocusCount = 0;
+    // Only durably stop when autoFocusCycle is set and has been reached. A cycle of 0 means
+    // unlimited auto-focus, so the timer keeps alternating focus/break until the user stops it.
+    if (settings.autoFocusCycle && state.autoFocusCount >= settings.autoFocusCycle) {
+      state.autoFocusCount = 0;
+      return;
+    }
+    startState(state);
   } else if (settings.workMode && (entered === "break" || entered === "long_break") && settings.autoBreak) {
     startState(state);
   }
@@ -980,8 +990,8 @@ function breakFinishNotification() {
     type: "basic",
     iconUrl: "tide_48.png",
     title: msg("notifications_break_finish_title_0"),
-    message: settings.autoFocus ? msg("notifications_break_finish_message_1") : msg("notifications_break_finish_message_0"),
-    buttons: settings.autoFocus ? [] : [{ title: msg("notifications_buttons_1") }],
+    message: settings.autoBreak ? msg("notifications_break_finish_message_1") : msg("notifications_break_finish_message_0"),
+    buttons: settings.autoBreak ? [] : [{ title: msg("notifications_buttons_1") }],
   });
 }
 
@@ -1489,10 +1499,7 @@ async function restoreTimer() {
 
   if (state.status === "playing") {
     state.remain = remaining(state);
-    if (state.remain <= 0) {
-      if (Date.now() - state.deadline > 60000) await finishState(state, true, state.deadline, false);
-      else await finishState(state, false);
-    }
+    if (state.remain <= 0) await finishState(state, true, state.deadline, false);
   }
   await persist(state);
   await runPostPersist();
